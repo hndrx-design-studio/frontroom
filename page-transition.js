@@ -619,6 +619,146 @@ FR.register((function () {
 
 
 /* ============================================================
+   6b. CAROUSEL SLIDER  (Template Carousel, any .swiper-auto)
+   Equal-height slides, each as wide as its image or video.
+   Loop, autoplay every 600ms, speed 800, drag with momentum.
+   Arrows: [data-slider="previous"] / [data-slider="next"] inside
+   the container (or data-slide, or the first two .swiper-button).
+   Slides with no image and no Video ID are removed.
+   Sizing CSS lives in the Code Embed inside the component.
+   ============================================================ */
+FR.register((function () {
+  var items = [];
+
+  // Videos: the playback ID comes from the embed's video-id attribute (component prop)
+  function setupVideos(el) {
+    el.querySelectorAll('.swiper-video').forEach(function (box) {
+      var holder = box.querySelector('[video-id]');
+      var id = holder ? (holder.getAttribute('video-id') || '').trim() : '';
+      var player = box.querySelector('mux-player');
+      if (!id || !player) { box.style.display = 'none'; return; }
+      if (player.getAttribute('playback-id') !== id) player.setAttribute('playback-id', id);
+      var wrap = box.querySelector('.video-wrapper') || box;
+      if (!wrap.querySelector('.swiper-video-sizer')) {
+        var sizer = document.createElement('img');
+        sizer.className = 'swiper-video-sizer';
+        sizer.src = 'https://image.mux.com/' + id + '/thumbnail.webp?width=64';
+        sizer.alt = '';
+        sizer.setAttribute('aria-hidden', 'true');
+        wrap.prepend(sizer);
+      }
+    });
+  }
+
+  // A slide counts if it has a visible image or a Video ID
+  function hasContent(slide) {
+    var vid = slide.querySelector('[video-id]');
+    if (vid && (vid.getAttribute('video-id') || '').trim()) return true;
+    var imgs = slide.querySelectorAll('img:not(.swiper-video-sizer)');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      if (img.closest('.w-condition-invisible')) continue;
+      var src = img.getAttribute('src') || '';
+      if (src && src.indexOf('placeholder') === -1) return true;
+    }
+    return false;
+  }
+
+  function removeEmpty(wrapper) {
+    Array.prototype.slice.call(wrapper.children).forEach(function (s) {
+      if (s.classList.contains('swiper-slide') && !hasContent(s)) s.remove();
+    });
+  }
+
+  // Loop needs plenty of slides: repeat the set until there are enough
+  function fillForLoop(wrapper) {
+    var originals = Array.prototype.filter.call(wrapper.children, function (s) {
+      return s.classList.contains('swiper-slide') && !s.hasAttribute('data-swiper-clone');
+    });
+    if (originals.length < 2) return originals.length;
+    var count = originals.length, need = Math.max(8, originals.length * 3);
+    while (count < need) {
+      originals.forEach(function (s) {
+        var c = s.cloneNode(true);
+        c.setAttribute('data-swiper-clone', '');
+        c.setAttribute('aria-hidden', 'true');
+        wrapper.appendChild(c);
+        count++;
+      });
+    }
+    return originals.length;
+  }
+
+  function navFor(el) {
+    var prev = el.querySelector('[data-slider^="prev"], [data-slide^="prev"]');
+    var next = el.querySelector('[data-slider^="next"], [data-slide^="next"]');
+    var btns = el.querySelectorAll('.swiper-button');
+    return { prev: prev || btns[0] || null, next: next || btns[1] || null };
+  }
+
+  return {
+    name: 'carouselSlider',
+    init: function () {
+      items = [];
+      if (!window.Swiper) return;
+      FR.root().querySelectorAll('.swiper-auto').forEach(function (el) {
+        if (el.swiper && !el.swiper.destroyed) return;
+        var wrapper = el.querySelector('.swiper-wrapper');
+        if (!wrapper) return;
+
+        removeEmpty(wrapper);
+        setupVideos(el);
+        // Off-screen slides need their images now, or their width is 0
+        el.querySelectorAll('img[loading="lazy"]').forEach(function (img) { img.loading = 'eager'; });
+
+        var unique = fillForLoop(wrapper);
+        var nav = navFor(el);
+        var many = unique > 1;
+        [nav.prev, nav.next].forEach(function (b) { if (b) b.style.display = many ? '' : 'none'; });
+
+        var swiper = new Swiper(el, {
+          slidesPerView: 'auto',
+          spaceBetween: 0,
+          loop: many,
+          speed: 800,
+          grabCursor: true,
+          touchStartPreventDefault: false,
+          autoplay: many ? { delay: 600, disableOnInteraction: false } : false,
+          freeMode: {
+            enabled: true,
+            momentum: true,
+            momentumRatio: 0.5,          // how far a flick carries
+            momentumVelocityRatio: 0.6,  // how fast it carries
+            sticky: true                 // settle on a slide edge afterwards
+          },
+          navigation: { prevEl: nav.prev, nextEl: nav.next }
+        });
+
+        // Slides change width as images and thumbnails load
+        var t, ro = null;
+        if (window.ResizeObserver) {
+          ro = new ResizeObserver(function () {
+            clearTimeout(t);
+            t = setTimeout(function () { if (!swiper.destroyed) swiper.update(); }, 50);
+          });
+          el.querySelectorAll('.swiper-slide').forEach(function (s) { ro.observe(s); });
+        }
+        items.push({ swiper: swiper, ro: ro, wrapper: wrapper });
+      });
+    },
+    destroy: function () {
+      items.forEach(function (i) {
+        if (i.ro) i.ro.disconnect();
+        if (!i.swiper.destroyed) i.swiper.destroy(true, true);
+        i.wrapper.querySelectorAll('[data-swiper-clone]').forEach(function (c) { c.remove(); });
+      });
+      items = [];
+    }
+  };
+})());
+
+
+/* ============================================================
    7. CMS NEXT  (project prev/next)
    ============================================================ */
 FR.register({
