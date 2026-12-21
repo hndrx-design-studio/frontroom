@@ -619,7 +619,7 @@ FR.register((function () {
 /* ============================================================
    6b. CAROUSEL SLIDER  (Template Carousel, any .swiper-auto)
    Equal-height slides, each as wide as its image or video.
-   Loop, autoplay every 8000ms, speed 800, drag with momentum.
+   Loop, autoplay every 8000ms, speed 800. Swipes move one slide at a time.
    Arrows: [data-slider="previous"] / [data-slider="next"] inside
    the container (or data-slide, or the first two .swiper-button).
    Slides with no image and no Video ID are removed.
@@ -731,16 +731,8 @@ FR.register((function () {
           spaceBetween: gapPx(el),
           loop: many,
           speed: 800,
-          grabCursor: true,
           touchStartPreventDefault: false,
           autoplay: many ? { delay: 8000, disableOnInteraction: false } : false,
-          freeMode: {
-            enabled: true,
-            momentum: true,
-            momentumRatio: 0.5,          // how far a flick carries
-            momentumVelocityRatio: 0.6,  // how fast it carries
-            sticky: true                 // settle on a slide edge afterwards
-          },
           navigation: { prevEl: nav.prev, nextEl: nav.next }
         });
 
