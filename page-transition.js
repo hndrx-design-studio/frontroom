@@ -625,6 +625,7 @@ FR.register((function () {
    Arrows: [data-slider="previous"] / [data-slider="next"] inside
    the container (or data-slide, or the first two .swiper-button).
    Slides with no image and no Video ID are removed.
+   Gap between slides: the gap-x variable (Swiper spaceBetween).
    Sizing CSS lives in the Code Embed inside the component.
    ============================================================ */
 FR.register((function () {
@@ -648,6 +649,17 @@ FR.register((function () {
         wrap.prepend(sizer);
       }
     });
+  }
+
+  // The gap between slides: Webflow's gap-x variable, measured in px
+  // (Swiper's spaceBetween needs a number, so the variable is read from the page)
+  function gapPx(el) {
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:0;width:var(--_grid---flex-gap--gap-x, 0px)';
+    el.appendChild(probe);
+    var w = probe.getBoundingClientRect().width;
+    probe.remove();
+    return Math.round(w * 100) / 100;
   }
 
   // A slide counts if it has a visible image or a Video ID
@@ -718,7 +730,7 @@ FR.register((function () {
 
         var swiper = new Swiper(el, {
           slidesPerView: 'auto',
-          spaceBetween: 0,
+          spaceBetween: gapPx(el),
           loop: many,
           speed: 800,
           grabCursor: true,
@@ -734,13 +746,19 @@ FR.register((function () {
           navigation: { prevEl: nav.prev, nextEl: nav.next }
         });
 
-        // Slides change width as images and thumbnails load
+        // Slides change width as images and thumbnails load,
+        // and gap-x can change at a breakpoint
         var t, ro = null;
         if (window.ResizeObserver) {
           ro = new ResizeObserver(function () {
             clearTimeout(t);
-            t = setTimeout(function () { if (!swiper.destroyed) swiper.update(); }, 50);
+            t = setTimeout(function () {
+              if (swiper.destroyed) return;
+              swiper.params.spaceBetween = gapPx(el);
+              swiper.update();
+            }, 50);
           });
+          ro.observe(el);
           el.querySelectorAll('.swiper-slide').forEach(function (s) { ro.observe(s); });
         }
         items.push({ swiper: swiper, ro: ro, wrapper: wrapper });
