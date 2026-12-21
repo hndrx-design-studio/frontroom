@@ -582,9 +582,7 @@ FR.register((function () {
   function handle(e) {
     if (e.matches && !swiper && container) {
       swiper = new Swiper(container, {
-        freeMode: true,
         slidesPerView: 'auto',
-        grabCursor: true,
         touchStartPreventDefault: false
       });
     } else if (!e.matches && swiper) {
